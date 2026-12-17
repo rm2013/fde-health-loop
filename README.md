@@ -73,6 +73,7 @@ hand-written synthetic charts.
 ```
 python3 run_ablation.py --repeats 3
 python3 run_ablation.py --repeats 3 --arms full_record,single_note --out results/x.json
+python3 run_ablation.py --repeats 3 --perturb order,sentence
 MODEL_BASE_URL=... MODEL_API_KEY=... python3 run_ablation.py --live --repeats 3
 python3 -m unittest -v tests.test_ablation
 ```
@@ -127,6 +128,17 @@ over the case set, because a single case repeated three times cannot produce a
 meaningful kappa. It measures stability of one system, not inter-adjudicator
 reliability.
 
+### Perturbation-based stability
+
+By default every repeat re-sends an identical prompt, so disagreement across
+repeats is provider nondeterminism. `--perturb order,sentence` makes repeat 0 the
+baseline and re-presents the same content on later repeats: documents reordered
+and/or sentences shuffled inside each document (`ablation/perturb.py`, seeded per
+case/arm/repeat so runs are reproducible and every arm sees the same draw).
+Agreement and kappa then measure robustness to presentation instead of sampling
+noise. Only content-preserving perturbations are implemented: truncation would
+delete evidence and paraphrase would need a model, so both are left out.
+
 ### Simulated versus real
 
 `ablation/simulate.py` is an error-injection test double. It generates verdicts from
@@ -154,6 +166,9 @@ Two live paths, both scored by the same code as the double:
   posts to any OpenAI-compatible endpoint, which is the slot for the 4M-context
   deployment.
 
+Result files record the model id - `--model` in platform mode, `MODEL_NAME` in
+`--live` mode - so a run stays identifiable after the fact.
+
 ### Credentials from .env
 
 Copy `.env.example` to `.env` and fill in `MODEL_BASE_URL`, `MODEL_NAME`, and
@@ -168,11 +183,12 @@ before the runner used that contract and are not comparable to current ones; the
 fixed prompt adds roughly 350 input tokens per claim, which is why per-arm token
 totals now sit in the 450 to 650 range on these small synthetic charts.
 
-One caveat that matters for reading agreement: within an arm, the prompt for each
-repeat is identical. Under default sampling, repeat disagreement therefore reflects
-provider nondeterminism, not clinical instability. A real stability claim needs
-perturbations (document order, note truncation, paraphrase) rather than resampling
-the same prompt.
+One caveat that matters for reading agreement: without `--perturb`, the prompt for
+each repeat is identical. Under default sampling, repeat disagreement therefore
+reflects provider nondeterminism, not clinical instability. With
+`--perturb order,sentence` repeats become presentation perturbations and
+agreement is a robustness measure. Truncation and paraphrase perturbations are
+not implemented (see above).
 
 `python3 compare_ablation.py a.json b.json` prints per-arm metrics for two runs with
 deltas, then the (case, arm) cells whose disposition differs. It refuses runs with

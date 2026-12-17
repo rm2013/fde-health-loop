@@ -247,8 +247,11 @@ arms are indistinguishable on this patient.
   the gold itself.
 - No confidence intervals; repeats are pooled as if independent.
 - Repeats resample an identical prompt; stability is not properly measured
-  without perturbations (document order, truncation, paraphrase).
-- The result file does not record the endpoint's model id in `--live` mode.
+  without perturbations (document order, truncation, paraphrase). A perturbation
+  mode now exists (`--perturb order,sentence`); the runs above predate it.
+- The result file does not record the endpoint's model id in `--live` mode for
+  the runs above; the runner now records it, so this applies only to older
+  results.
 - Gold dispositions are derived from gold verdict + state, so an error in
   either gold field propagates.
 

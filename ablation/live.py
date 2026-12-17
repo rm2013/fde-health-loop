@@ -30,6 +30,7 @@ from pplx.python.sdks.llm_api import (
     StructuredOutputParams,
 )
 
+from . import perturb
 from .runner import build_request, request_key
 
 JUDGEMENT_SCHEMA: Dict[str, Any] = {
@@ -96,13 +97,23 @@ JUDGEMENT_SCHEMA: Dict[str, Any] = {
 
 
 def build_live_requests(
-    cases: List[Dict[str, Any]], arms: List[str], repeats: int
+    cases: List[Dict[str, Any]],
+    arms: List[str],
+    repeats: int,
+    perturbations: Optional[List[str]] = None,
+    seed: int = 0,
 ) -> List[Dict[str, Any]]:
+    perturbations = list(perturbations or [])
     requests: List[Dict[str, Any]] = []
     for case in cases:
         for arm in arms:
-            request = build_request(case, arm)
             for repeat in range(repeats):
+                # Must match the runner's perturbation exactly, or the replayed
+                # judgement would answer a different prompt than the one scored.
+                case_view, _ = perturb.apply(
+                    case, perturbations, seed=seed, arm=arm, repeat=repeat
+                )
+                request = build_request(case_view, arm)
                 requests.append(
                     {
                         "id": request_key(case["case_id"], arm, repeat),

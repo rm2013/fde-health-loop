@@ -22,7 +22,7 @@ from healthloop.resolvers import merge_state, resolve_for_code
 from healthloop.schema import CodeJudgement
 from healthloop.verify import apply_verification
 
-from . import metrics
+from . import metrics, perturb
 from .arms import ARMS, build_arm
 
 DEFAULT_CASES = Path(__file__).resolve().parent.parent / "goldset" / "cases.json"
@@ -80,18 +80,26 @@ def run(
     price_in: Optional[float] = None,
     price_out: Optional[float] = None,
     simulated: bool = True,
+    perturbations: Optional[List[str]] = None,
+    seed: int = 0,
 ) -> Dict[str, Any]:
     records: List[Dict[str, Any]] = []
+    perturbations = list(perturbations or [])
 
     for case in cases:
         for arm in arms:
-            request = build_request(case, arm)
-            context = request["context"]
-            as_of = request["as_of"]
-            messages = request["messages"]
-            visible_docs = {d["doc_id"]: d["text"] for d in context["docs"]}
-
             for repeat in range(repeats):
+                # Repeat 0 is the baseline; later repeats re-present the same
+                # content when perturbations are enabled (see ablation/perturb.py).
+                case_view, applied = perturb.apply(
+                    case, perturbations, seed=seed, arm=arm, repeat=repeat
+                )
+                request = build_request(case_view, arm)
+                context = request["context"]
+                as_of = request["as_of"]
+                messages = request["messages"]
+                visible_docs = {d["doc_id"]: d["text"] for d in context["docs"]}
+
                 tokens_in = _token_estimate(messages)
 
                 started = time.perf_counter()
@@ -147,6 +155,7 @@ def run(
                         "case_id": case["case_id"],
                         "arm": arm,
                         "repeat": repeat,
+                        "perturbations": applied,
                         "raw_verdict": raw_verdict,
                         "final_verdict": final_verdict,
                         "final_state": state,
@@ -166,7 +175,15 @@ def run(
                     }
                 )
 
-    return {"simulated": simulated, "repeats": repeats, "arms": arms, "records": records, "summary": _summarise(records, arms)}
+    return {
+        "simulated": simulated,
+        "repeats": repeats,
+        "arms": arms,
+        "perturbations": perturbations,
+        "seed": seed,
+        "records": records,
+        "summary": _summarise(records, arms),
+    }
 
 
 def _summarise(records: List[Dict[str, Any]], arms: List[str]) -> Dict[str, Any]:
@@ -222,6 +239,14 @@ def format_report(result: Dict[str, Any]) -> str:
     lines: List[str] = []
     header = "SIMULATED SELF-TEST (verdicts generated, tokens real)" if result["simulated"] else "LIVE MODEL RUN"
     lines.append(header)
+    if result.get("model"):
+        lines.append(f"Model: {result['model']}")
+    if result.get("perturbations"):
+        lines.append(
+            "Perturbation mode: "
+            + ", ".join(result["perturbations"])
+            + " (repeat 0 is the baseline; agreement measures robustness, not provider nondeterminism)"
+        )
     lines.append("")
     columns = (
         f"{'arm':<17}{'disp_acc':>9}{'bill_ppv':>10}{'false_act':>11}"

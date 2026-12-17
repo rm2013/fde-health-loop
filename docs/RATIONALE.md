@@ -135,10 +135,11 @@ each repeat index as a rater.
 
 - **Why:** a single case repeated three times cannot yield a meaningful kappa;
   kappa here measures stability of one system, not inter-rater reliability.
-- **Caveat documented:** repeats send an identical prompt, so disagreement is
-  provider nondeterminism, not clinical instability. Real stability needs
-  perturbations (order, truncation, paraphrase).
-- **Enforced in:** `ablation/metrics.py` `agreement`.
+- **Caveat documented:** without perturbations, repeats send an identical
+  prompt, so disagreement is provider nondeterminism, not clinical instability.
+  `ablation/perturb.py` now provides seeded, content-preserving perturbations
+  (`--perturb order,sentence`); truncation and paraphrase are still absent.
+- **Enforced in:** `ablation/metrics.py` `agreement`, `ablation/perturb.py`.
 
 ### 14. Simulated results are labelled, never presented as performance
 `ablation/simulate.py` is an error-injection double driven by *declared*
@@ -163,7 +164,7 @@ per-arm accuracy assumptions. Reports print SIMULATED and JSON carries
 ## Known open items
 
 - Future-dated observations pass the diabetes recency check (`resolvers._within`).
-- `LiveBridgeTests` error instead of skipping when the `pplx` SDK is absent.
 - Repeats are pooled as independent samples in the summary; no confidence
   intervals.
-- The results file does not record the model/endpoint name in `--live` mode.
+- Only content-preserving perturbations exist (`order`, `sentence`); truncation
+  and paraphrase stability are not measured.

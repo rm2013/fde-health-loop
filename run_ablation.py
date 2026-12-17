@@ -2,6 +2,7 @@
 
     python3 run_ablation.py --repeats 3
     python3 run_ablation.py --repeats 3 --arms full_record,single_note
+    python3 run_ablation.py --repeats 3 --perturb order,sentence
     python3 run_ablation.py --repeats 3 --long-context 200000
     python3 run_ablation.py --model gpt_5_4 --repeats 3
     MODEL_BASE_URL=... python3 run_ablation.py --live --repeats 3
@@ -48,6 +49,13 @@ def main() -> None:
     parser.add_argument("--model", default=None, help="platform model id; enables SDK live mode")
     parser.add_argument("--concurrency", type=int, default=8)
     parser.add_argument(
+        "--perturb",
+        default="",
+        metavar="MODES",
+        help="comma list of presentation perturbations for repeats after the first: order, sentence",
+    )
+    parser.add_argument("--seed", type=int, default=0, help="seed for perturbation draws")
+    parser.add_argument(
         "--long-context",
         type=int,
         default=None,
@@ -57,6 +65,7 @@ def main() -> None:
     args = parser.parse_args()
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    perturbations = list(dict.fromkeys(m.strip() for m in args.perturb.split(",") if m.strip()))
     cases = load_cases(args.cases)
     if args.limit:
         cases = cases[: args.limit]
@@ -69,7 +78,9 @@ def main() -> None:
     if args.model:
         from ablation.live import build_live_requests, run_live
 
-        requests = build_live_requests(cases, arms, args.repeats)
+        requests = build_live_requests(
+            cases, arms, args.repeats, perturbations=perturbations, seed=args.seed
+        )
         client = run_live(requests, args.model, concurrency=args.concurrency)
         simulated = False
         label = f"live_sdk_{args.model}"
@@ -92,8 +103,14 @@ def main() -> None:
         price_in=_env_float("PRICE_PER_1K_INPUT"),
         price_out=_env_float("PRICE_PER_1K_OUTPUT"),
         simulated=simulated,
+        perturbations=perturbations,
+        seed=args.seed,
     )
-    result["model"] = args.model
+    # --live talks to whatever MODEL_NAME points at; recording it in the result
+    # file is what makes a run identifiable after the fact.
+    result["model"] = args.model or getattr(client, "model", None)
+    if perturbations:
+        label = f"{label}_perturb"
     if args.long_context:
         result["long_context_target_tokens"] = args.long_context
         label = f"{label}_long{args.long_context // 1000}k"

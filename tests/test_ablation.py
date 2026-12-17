@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import unittest
 
-from ablation import metrics
+from ablation import metrics, perturb
 from ablation.arms import build_arm
-from ablation.runner import load_cases, run
+from ablation.runner import build_request, load_cases, run
 from ablation.simulate import SimulatedModel
 from healthloop.dispositions import action_for
 
@@ -86,6 +87,60 @@ class DispositionTests(unittest.TestCase):
         self.assertEqual(action_for("INSUFFICIENT", "ACTIVE_CONFIRMED"), "route_to_cdi_query")
 
 
+class PerturbationTests(unittest.TestCase):
+    def setUp(self):
+        self.cases = {case["case_id"]: case for case in load_cases()}
+        self.case = self.cases["ckd_transient_then_normalized"]
+
+    def test_repeat_zero_is_the_unperturbed_baseline(self):
+        view, applied = perturb.apply(
+            self.case, ["order", "sentence"], seed=0, arm="full_record", repeat=0
+        )
+        self.assertIs(view, self.case)
+        self.assertEqual(applied, [])
+
+    def test_order_preserves_the_document_set(self):
+        view, applied = perturb.apply(self.case, ["order"], seed=0, arm="full_record", repeat=1)
+        self.assertEqual(applied, ["order"])
+        self.assertCountEqual(
+            [d["doc_id"] for d in view["docs"]],
+            [d["doc_id"] for d in self.case["docs"]],
+        )
+
+    def test_sentence_shuffle_preserves_every_word(self):
+        view, applied = perturb.apply(self.case, ["sentence"], seed=0, arm="full_record", repeat=1)
+        self.assertEqual(applied, ["sentence"])
+        original = sorted(w for d in self.case["docs"] for w in d["text"].split())
+        shuffled = sorted(w for d in view["docs"] for w in d["text"].split())
+        self.assertEqual(original, shuffled)
+
+    def test_apply_is_deterministic(self):
+        first, _ = perturb.apply(self.case, ["order", "sentence"], seed=7, arm="retrieval_window", repeat=2)
+        second, _ = perturb.apply(self.case, ["order", "sentence"], seed=7, arm="retrieval_window", repeat=2)
+        self.assertEqual(first, second)
+
+    def test_apply_does_not_mutate_the_case(self):
+        before = json.dumps(self.case, sort_keys=True)
+        perturb.apply(self.case, ["order", "sentence"], seed=0, arm="full_record", repeat=3)
+        self.assertEqual(before, json.dumps(self.case, sort_keys=True))
+
+    def test_unknown_mode_raises(self):
+        with self.assertRaises(ValueError):
+            perturb.apply(self.case, ["nonsense"], repeat=1)
+
+    def test_some_repeat_reorders_documents(self):
+        orders = [
+            tuple(
+                d["doc_id"]
+                for d in perturb.apply(
+                    self.case, ["order"], seed=0, arm="full_record", repeat=r
+                )[0]["docs"]
+            )
+            for r in range(1, 9)
+        ]
+        self.assertTrue(any(order != orders[0] for order in orders))
+
+
 class RunnerTests(unittest.TestCase):
     def test_runner_produces_expected_shape(self):
         cases = load_cases()[:3]
@@ -114,6 +169,29 @@ class RunnerTests(unittest.TestCase):
         first_verdicts = [r["final_verdict"] for r in first["records"]]
         second_verdicts = [r["final_verdict"] for r in second["records"]]
         self.assertEqual(first_verdicts, second_verdicts)
+
+    def test_perturbations_are_labelled_per_repeat(self):
+        result = run(
+            load_cases()[:2],
+            SimulatedModel(),
+            arms=["full_record"],
+            repeats=3,
+            perturbations=["order"],
+        )
+        self.assertEqual(result["perturbations"], ["order"])
+        labels = {r["repeat"]: r["perturbations"] for r in result["records"]}
+        self.assertEqual(labels[0], [])
+        self.assertEqual(labels[1], ["order"])
+        self.assertEqual(labels[2], ["order"])
+
+    def test_perturbed_repeats_change_the_prompt(self):
+        case = load_cases()[0]
+        base = build_request(case, "full_record")["messages"]
+        variants = []
+        for repeat in range(1, 9):
+            view, _ = perturb.apply(case, ["sentence"], seed=0, arm="full_record", repeat=repeat)
+            variants.append(build_request(view, "full_record")["messages"])
+        self.assertTrue(any(variant != base for variant in variants))
 
 
 @unittest.skipUnless(HAS_PPLX, "pplx SDK not installed")
