@@ -1,0 +1,35 @@
+{
+  "case_id": "malnutrition_hallucinated_quote",
+  "candidate_code": "E43",
+  "docs": [
+    {
+      "doc_id": "note-2026-07-02",
+      "timestamp": "2026-07-02",
+      "text": "Nutritional status: poor oral intake for three weeks. Albumin 2.9 g/dL. Weight stable. Dietitian previously involved in 2024."
+    }
+  ],
+  "observations": [
+    {"code": "albumin", "display": "Albumin", "value": 2.9, "unit": "g/dL", "date": "2026-07-02"}
+  ],
+  "orders": [],
+  "mock_model_output": {
+    "code": "E43",
+    "verdict": "SUPPORTED",
+    "longitudinal_state": "ACTIVE_CONFIRMED",
+    "evidence_spans": [
+      {
+        "source_doc_id": "note-2026-07-02",
+        "exact_quote": "severe protein-calorie malnutrition",
+        "clinical_role": "supports"
+      },
+      {
+        "source_doc_id": "note-2026-07-02",
+        "exact_quote": "poor oral intake for three weeks",
+        "clinical_role": "context"
+      }
+    ],
+    "meat_audit": {"assess": true},
+    "rationale": "single note mention of poor intake",
+    "model_confidence": "medium"
+  }
+}

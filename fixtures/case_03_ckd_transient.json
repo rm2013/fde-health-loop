@@ -1,0 +1,41 @@
+{
+  "case_id": "ckd_transient_then_normalized",
+  "candidate_code": "N18.3",
+  "docs": [
+    {
+      "doc_id": "note-2023-04-11",
+      "timestamp": "2023-04-11",
+      "text": "Assessment: Stage 3 chronic kidney disease, likely related to contrast exposure. eGFR 42 today. Repeat BMP in two weeks."
+    },
+    {
+      "doc_id": "note-2026-05-02",
+      "timestamp": "2026-05-02",
+      "text": "eGFR 71. Renal function within normal limits. No evidence of chronic kidney disease."
+    }
+  ],
+  "observations": [
+    {"code": "egfr", "display": "eGFR", "value": 42, "unit": "mL/min/1.73m2", "date": "2023-04-11"},
+    {"code": "egfr", "display": "eGFR", "value": 58, "unit": "mL/min/1.73m2", "date": "2023-05-20"},
+    {"code": "egfr", "display": "eGFR", "value": 64, "unit": "mL/min/1.73m2", "date": "2025-11-03"},
+    {"code": "egfr", "display": "eGFR", "value": 71, "unit": "mL/min/1.73m2", "date": "2026-05-02"}
+  ],
+  "orders": [
+    {"type": "lab", "name": "BMP", "date": "2023-04-25"}
+  ],
+  "mock_model_output": {
+    "code": "N18.3",
+    "verdict": "SUPPORTED",
+    "longitudinal_state": "ACTIVE_CONFIRMED",
+    "evidence_spans": [
+      {
+        "source_doc_id": "note-2023-04-11",
+        "exact_quote": "Stage 3 chronic kidney disease",
+        "timestamp": "2023-04-11",
+        "clinical_role": "supports"
+      }
+    ],
+    "meat_audit": {"monitor": true, "treat": false},
+    "rationale": "documented in 2023 note",
+    "model_confidence": "medium"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "case_id": "diabetes_valid_high_acuity",
+  "candidate_code": "E11.65",
+  "docs": [
+    {
+      "doc_id": "note-2026-06-10",
+      "timestamp": "2026-06-10",
+      "text": "Assessment: Type 2 diabetes mellitus with hyperglycemia. A1c 9.1% today. Increasing insulin glargine to 20 units nightly, continue metformin 1000 mg twice daily."
+    }
+  ],
+  "observations": [
+    {"code": "a1c", "display": "Hemoglobin A1c", "value": 9.1, "unit": "%", "date": "2026-06-10"}
+  ],
+  "orders": [
+    {"type": "medication", "name": "insulin glargine increase", "date": "2026-06-10"},
+    {"type": "lab", "name": "A1c", "date": "2026-12-08"}
+  ],
+  "mock_model_output": {
+    "code": "E11.65",
+    "verdict": "SUPPORTED",
+    "longitudinal_state": "ACTIVE_CONFIRMED",
+    "evidence_spans": [
+      {
+        "source_doc_id": "note-2026-06-10",
+        "exact_quote": "Type 2 diabetes mellitus with hyperglycemia",
+        "timestamp": "2026-06-10",
+        "clinical_role": "supports"
+      }
+    ],
+    "meat_audit": {"monitor": true, "evaluate": true, "assess": true, "treat": true},
+    "rationale": "A1c 9.1% with insulin intensification",
+    "model_confidence": "high"
+  }
+}

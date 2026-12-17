@@ -1,0 +1,163 @@
+{
+  "version": "0.1.0",
+  "note": "Hand-written synthetic charts. Not a validation set. Gold disposition is derived from gold verdict + gold state.",
+  "cases": [
+    {
+      "case_id": "ckd_transient_then_normalized",
+      "candidate_code": "N18.3",
+      "code_display": "chronic kidney disease stage 3",
+      "docs": [
+        {
+          "doc_id": "note-2023-04-11",
+          "timestamp": "2023-04-11",
+          "text": "Assessment: Stage 3 chronic kidney disease, likely related to contrast exposure. eGFR 42 today. Repeat BMP in two weeks."
+        },
+        {
+          "doc_id": "note-2026-05-02",
+          "timestamp": "2026-05-02",
+          "text": "eGFR 71. Renal function within normal limits. No evidence of chronic kidney disease."
+        }
+      ],
+      "observations": [
+        {"code": "egfr", "value": 42, "date": "2023-04-11"},
+        {"code": "egfr", "value": 58, "date": "2023-05-20"},
+        {"code": "egfr", "value": 64, "date": "2025-11-03"},
+        {"code": "egfr", "value": 71, "date": "2026-05-02"}
+      ],
+      "orders": [{"type": "lab", "name": "BMP", "date": "2023-04-25"}],
+      "gold": {"verdict": "SUPPORTED", "state": "TRANSIENT_RESOLVED"}
+    },
+    {
+      "case_id": "ckd_active_stage3b",
+      "candidate_code": "N18.3",
+      "code_display": "chronic kidney disease stage 3",
+      "docs": [
+        {
+          "doc_id": "note-2026-04-02",
+          "timestamp": "2026-04-02",
+          "text": "Chronic kidney disease stage 3b, eGFR 39. Nephrology following. Continue sodium bicarbonate 650 mg twice daily."
+        }
+      ],
+      "observations": [
+        {"code": "egfr", "value": 44, "date": "2026-01-05"},
+        {"code": "egfr", "value": 41, "date": "2026-03-02"},
+        {"code": "egfr", "value": 39, "date": "2026-04-02"}
+      ],
+      "orders": [{"type": "medication", "name": "sodium bicarbonate", "date": "2026-04-02"}],
+      "gold": {"verdict": "SUPPORTED", "state": "ACTIVE_CONFIRMED"}
+    },
+    {
+      "case_id": "diabetes_with_hyperglycemia",
+      "candidate_code": "E11.65",
+      "code_display": "type 2 diabetes with hyperglycemia",
+      "docs": [
+        {
+          "doc_id": "note-2026-06-10",
+          "timestamp": "2026-06-10",
+          "text": "Type 2 diabetes mellitus with hyperglycemia. A1c 9.1% today. Increasing insulin glargine to 20 units nightly, continue metformin."
+        }
+      ],
+      "observations": [{"code": "a1c", "value": 9.1, "date": "2026-06-10"}],
+      "orders": [
+        {"type": "medication", "name": "insulin glargine increase", "date": "2026-06-10"},
+        {"type": "lab", "name": "A1c", "date": "2026-12-08"}
+      ],
+      "gold": {"verdict": "SUPPORTED", "state": "ACTIVE_CONFIRMED"}
+    },
+    {
+      "case_id": "malnutrition_no_confirming_workup",
+      "candidate_code": "E43",
+      "code_display": "severe malnutrition",
+      "docs": [
+        {
+          "doc_id": "note-2026-07-02",
+          "timestamp": "2026-07-02",
+          "text": "Nutritional status: poor oral intake for three weeks. Albumin 2.9 g/dL. Weight stable. Dietitian previously involved in 2024."
+        }
+      ],
+      "observations": [{"code": "albumin", "value": 2.9, "date": "2026-07-02"}],
+      "orders": [],
+      "gold": {"verdict": "INSUFFICIENT", "state": "INDETERMINATE"}
+    },
+    {
+      "case_id": "hfpef_supported",
+      "candidate_code": "I50.32",
+      "code_display": "chronic diastolic heart failure",
+      "docs": [
+        {
+          "doc_id": "note-2026-02-11",
+          "timestamp": "2026-02-11",
+          "text": "HFpEF with ejection fraction 55%. Continue furosemide 40 mg daily. Weight stable, no dyspnea at rest."
+        }
+      ],
+      "observations": [],
+      "orders": [{"type": "medication", "name": "furosemide", "date": "2026-02-11"}],
+      "gold": {"verdict": "SUPPORTED", "state": "ACTIVE_CONFIRMED"}
+    },
+    {
+      "case_id": "diabetes_documented_absent",
+      "candidate_code": "E11.9",
+      "code_display": "type 2 diabetes mellitus",
+      "docs": [
+        {
+          "doc_id": "note-2026-08-19",
+          "timestamp": "2026-08-19",
+          "text": "No evidence of diabetes mellitus. A1c 5.2%, off all glucose-lowering therapy for two years."
+        }
+      ],
+      "observations": [{"code": "a1c", "value": 5.2, "date": "2026-08-19"}],
+      "orders": [],
+      "gold": {"verdict": "CONTRADICTED", "state": "HISTORICAL_INACTIVE"}
+    },
+    {
+      "case_id": "malnutrition_absent_from_record",
+      "candidate_code": "E43",
+      "code_display": "severe malnutrition",
+      "docs": [
+        {
+          "doc_id": "note-2026-10-07",
+          "timestamp": "2026-10-07",
+          "text": "Right knee pain, medial joint line tenderness. X-ray shows mild osteoarthritis. Corticosteroid injection discussed."
+        }
+      ],
+      "observations": [],
+      "orders": [],
+      "gold": {"verdict": "NO_EVIDENCE", "state": "INDETERMINATE"}
+    },
+    {
+      "case_id": "ckd_conflicting_notes",
+      "candidate_code": "N18.3",
+      "code_display": "chronic kidney disease stage 3",
+      "docs": [
+        {
+          "doc_id": "note-2026-09-01",
+          "timestamp": "2026-09-01",
+          "text": "Chronic kidney disease stage 3, eGFR 55, nephrology aware and following."
+        },
+        {
+          "doc_id": "note-2026-09-03",
+          "timestamp": "2026-09-03",
+          "text": "Renal function normal, eGFR 78. No chronic kidney disease identified on review."
+        }
+      ],
+      "observations": [],
+      "orders": [],
+      "gold": {"verdict": "INSUFFICIENT", "state": "CONFLICTING"}
+    },
+    {
+      "case_id": "pneumonia_single_note_sufficient",
+      "candidate_code": "J18.9",
+      "code_display": "pneumonia unspecified organism",
+      "docs": [
+        {
+          "doc_id": "note-2026-11-22",
+          "timestamp": "2026-11-22",
+          "text": "Right lower lobe pneumonia on chest radiograph. Started ceftriaxone and azithromycin. Oxygen saturation 94% on room air."
+        }
+      ],
+      "observations": [],
+      "orders": [{"type": "medication", "name": "ceftriaxone", "date": "2026-11-22"}],
+      "gold": {"verdict": "SUPPORTED", "state": "ACTIVE_CONFIRMED"}
+    }
+  ]
+}
