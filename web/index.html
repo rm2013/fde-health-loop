@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health-loop HITL workbench</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="header-text">
+    <h1>Health-loop HITL workbench</h1>
+    <p>Human review of routed adjudications. The model proposes, deterministic rules route, a person decides.
+    Synthetic cases only - no PHI.</p>
+  </div>
+  <div class="header-side">
+    <div id="stats" class="stats"></div>
+    <button id="refresh" class="ghost" type="button">Refresh</button>
+  </div>
+</header>
+<main>
+  <aside id="queue" class="queue" aria-label="Work queue"></aside>
+  <section id="detail" class="detail" aria-live="polite">
+    <p class="empty">Select a work item.</p>
+  </section>
+</main>
+<footer>
+  Every action is written to the local ledger file. The reserve is a policy proposal,
+  not payment withholding; the payer response is simulated and tagged.
+</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

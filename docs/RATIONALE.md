@@ -211,6 +211,40 @@ reference the same artifact across runs.
   minimal valid-shaped R4 keeps the demo honest about being a subset profile,
   not a certified FHIR implementation.
 
+### 24. Payer-facing emission includes X12 278 and C-CDA, not only FHIR
+FHIR stays the canonical artifact, but payers adjudicate on X12 EDI and exchange
+clinical documents as C-CDA, so the engine also emits a 278 review request with
+a simulated response, and a CCD-shaped summary.
+
+- **Why:** FHIR is the mandated API direction, not the prevalent payer runtime.
+  A demo that stops at FHIR talks to the wrong interface. The 278 is emitted only
+  where a payer review would exist - a code not being billed gets none.
+- **Enforced in:** `healthloop/x12.py`, `healthloop/ccda.py`,
+  `tests/test_interop.py`.
+
+### 25. The scorecard is generated, offline, and shows only computed metrics
+One self-contained HTML file from `build_scorecard.py`: inline CSS, no
+JavaScript, no external assets. Missing metrics print as `n/a` or "not
+computed", never as a proxy.
+
+- **Why:** a demo page that fetches a CDN or quietly fills a KPI with a proxy is
+  the failure mode this project exists to catch, and a medical director will ask
+  where each number came from.
+- **Enforced in:** `build_scorecard.py`, `tests/test_scorecard.py`.
+
+### 26. Human actions are a state machine with a persisted ledger
+The HITL workbench (`hitl_app.py`) exposes the routed queue over a local
+stdlib HTTP server. Only human actions are persisted (`hitl_state.json`);
+decisions are rebuilt deterministically at startup.
+
+- **Why:** the interesting part of the loop is the human decision and its
+  audit trail, not a mutable copy of the model output. Persisting actions only
+  keeps the ledger honest and the restart story simple.
+- **Rejected:** a hosted app with accounts and a database - needs credentials,
+  network, and a deployment story that adds nothing to the demo.
+- **Enforced in:** `healthloop/workflow.py`, `hitl_app.py`,
+  `tests/test_workflow.py`.
+
 ## Rejected designs (from the source conversations)
 
 | Rejected | Reason |

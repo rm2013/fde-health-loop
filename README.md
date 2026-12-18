@@ -113,6 +113,13 @@ Two boundaries matter:
 Follow-up protocols in `routing.py` are illustrative placeholders, not clinical
 guidance, same as the resolver thresholds.
 
+Emission is layered on one IR: `healthloop/fhir.py` (FHIR R4 resources),
+`healthloop/x12.py` (an X12 278 review request plus a simulated response - the
+format payers actually adjudicate on), and `healthloop/ccda.py` (a CCD-shaped
+XML summary, the document format that travels in chart-review and prior-auth
+packets). A code that is not being billed emits no 278, because there is no
+prior-authorization submission to make.
+
 ## Artifact 3: ablation runner
 
 ```
@@ -270,6 +277,54 @@ reported kappa for the adjudication itself. Prevalence matters too. Bill-as-acti
 precision computed on this mix is not transportable; recompute at the prevalence of
 the code population you intend to run on.
 
+
+## HITL workbench (module 4)
+
+```
+python3 hitl_app.py                      # http://127.0.0.1:8765
+python3 hitl_app.py --port 9000 --state /tmp/opencode/hitl_state.json
+python3 -m unittest -v tests.test_workflow
+```
+
+A local human-in-the-loop app, stdlib only (`ThreadingHTTPServer` plus a
+vanilla-JS frontend in `web/`): the model proposes, deterministic rules route,
+and a person decides. Each routed code becomes a work item with route-specific
+actions - approve a pre-bill bundle, send a CDI query, approve a removal,
+acknowledge an inactive condition. Approving a billable bundle opens a day-14
+item where the reviewer replays the follow-up window: completed releases the
+reserve and closes the loop, missed escalates to care navigation with no
+clawback and no patient billing. Reviewer, note, timestamp, and outcome are
+written to a local JSON ledger, so the queue survives a restart.
+
+Start the server, then open http://127.0.0.1:8765 in a browser. In the workbench:
+
+1. Pick an item from the queue on the left.
+2. Review the evidence spans, the FHIR artifacts, and the X12 278 / C-CDA
+   exports.
+3. Record a decision with a reviewer name and an optional note.
+4. For an approved billable bundle, replay day 14 from the new queue item:
+   follow-up completed releases the reserve; missed escalates to navigation.
+
+The ledger lives in `hitl_state.json` (gitignored) - delete it to reset the
+demo. `--host 0.0.0.0` exposes the app beyond localhost; don't do that with real
+data. The server has no auth, by design: it is a local demo, not a deployment.
+
+## Demo scorecard (module 4, static snapshot)
+
+```
+python3 build_scorecard.py
+python3 build_scorecard.py --results results/a.json,results/b.json --out demo.html
+```
+
+`build_scorecard.py` renders one self-contained HTML page - inline CSS, no
+JavaScript, no external assets. It has two halves: the three fixtures through
+adjudication, routing and both day-14 branches as case cards with expandable
+FHIR, X12 278, and C-CDA artifacts; then arm-by-metric tables for every loaded
+result file, plus the long-context scaling table when sweep files are present.
+It reads `results/*.json` only if they exist, so a fresh clone still renders the
+walkthrough half. The page states its limits: synthetic data, no accuracy claim,
+the `ClaimResponse` is a simulation, and clinical accompaniment is shown as "not
+computed" rather than filled with a proxy.
 
 ## Limits
 

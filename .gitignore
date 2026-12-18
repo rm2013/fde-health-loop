@@ -8,3 +8,9 @@ __pycache__/
 
 # Ablation outputs
 results/
+
+# Generated demo page
+scorecard.html
+
+# HITL ledger
+hitl_state.json

@@ -17,8 +17,10 @@ from typing import Any, Dict, List
 
 from demo import FIXTURES, run_case
 from healthloop import fhir
+from healthloop.ccda import clinical_document
 from healthloop.replay import replay_day14
 from healthloop.routing import route
+from healthloop.x12 import to_278
 
 # Illustrative only: the reserve is a policy proposal, not money moved.
 RESERVE_AMOUNT_USD = 1200.0
@@ -48,6 +50,10 @@ def run_all() -> List[Dict[str, Any]]:
         decision = route(case, adjudication, claim_amount_usd=RESERVE_AMOUNT_USD)
 
         row: Dict[str, Any] = {"decision": decision.to_dict(), "replays": []}
+        row["interop"] = {
+            "x12_278": to_278(decision),
+            "ccda": clinical_document(decision),
+        }
         if decision.route == "active_billable":
             closed = replay_day14(decision, [example_followup_event(decision.to_dict())])
             escalated = replay_day14(decision, [])
@@ -69,6 +75,14 @@ def main() -> None:
         print(f"  disposition : {decision['disposition']}")
         print(f"  route       : {decision['route']}")
         print(f"  artifacts   : {', '.join(a['resourceType'] for a in decision['artifacts'])}")
+        interop = row["interop"]
+        x12 = interop["x12_278"]
+        x12_text = (
+            f"X12 278 ({x12.count('ST*278')} transactions)"
+            if x12
+            else "no X12 278 (nothing submitted to a payer)"
+        )
+        print(f"  interop     : {x12_text}; C-CDA {len(interop['ccda']):,} chars")
 
         reserve = decision["reserve"]
         if reserve.get("amount_usd") is not None:

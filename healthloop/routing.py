@@ -107,7 +107,7 @@ def protocol_for(code: str) -> Dict[str, Any]:
 
 def resource_id(kind: str, case_id: str, code: str, suffix: str = "") -> str:
     digest = hashlib.sha256(f"{case_id}|{code}|{kind}|{suffix}".encode()).hexdigest()[:12]
-    return f"{kind}-{digest}"
+    return f"{kind}-{digest}" if kind else digest
 
 
 def _reserve(amount_usd: Optional[float], status: str) -> Dict[str, Any]:
@@ -237,7 +237,7 @@ def route(
                 end=due,
                 title=f"{window}-day follow-up: {protocol['label']}",
                 description=(
-                    f"Close the health loop for {code} ({display}). "
+                    f"Close the health loop for {code}{f' ({display})' if display else ''}. "
                     "Due by the end of the window."
                 ),
                 activity_text=protocol["label"],
