@@ -103,12 +103,13 @@ It is deliberately absent from the model schema.
 - **Status:** planned for the engine; not yet implemented in this repo.
 
 ### 10. No model output directly moves money
-The pipeline emits a disposition label only; routing/escrow/FHIR artifacts are
-out of scope here.
+The routing engine consumes the adjudicated label and emits FHIR artifacts plus a
+reserve *record*; no money moves and no payer is contacted.
 
 - **Why:** the model is a proposer, not an adjudicator. This also avoids the
   equity harm of withholding payment pending care completion (the conditional
   escrow design was rejected for that reason).
+- **Enforced in:** `healthloop/routing.py`, `healthloop/replay.py`.
 
 ## Ablation harness
 
@@ -150,6 +151,66 @@ per-arm accuracy assumptions. Reports print SIMULATED and JSON carries
   its output ever being mistaken for a measurement.
 - **Rejected:** quietly mixing simulated and live rows.
 
+### 19. Long-context padding has modes, and the default is the weakest
+`filler` (admin noise), `hard_negative` (condition terms in non-assertive
+contexts), `temporal_trap` (stale copied-forward assertions dated before the
+record). `--context-sizes` repeats the whole ablation per size and prints a
+scaling table.
+
+- **Why:** padding with boilerplate only tests whether the model can ignore
+  obvious noise; it cannot show whether carrying the record helps. Hard
+  negatives make retrieval earn its keep, and temporal traps target the
+  attribution failure the project exists for. A single size is one point on a
+  curve - the slope is the actual signal.
+- **Rejected:** treating a 200K filler run as evidence about 4M-context utility.
+- **Enforced in:** `ablation/longcontext.py`, `run_ablation.py`,
+  `tests/test_longcontext.py`.
+
+## Routing, FHIR emission, and replay (artifact 2)
+
+### 20. Payer authorization is simulated and tagged, never granted
+The provider side emits a `ServiceRequest`; the `ClaimResponse` carries
+`use=preauthorization` and a `preAuthRef` but is a local simulation tagged
+`urn:healthloop:simulation|simulated_payer_response`.
+
+- **Why:** authorization is a payer artifact (Claim + ClaimResponse with a
+  `preAuthRef` quoted on the later claim). A provider cannot grant it, and a
+  demo artifact that looks like it did is credibility loss the moment a payer
+  medical director reads it.
+- **Rejected:** "emit a pre-approved ServiceRequest so the patient never hits
+  prior authorization" (from the source conversation).
+- **Enforced in:** `healthloop/fhir.py`, `healthloop/routing.py`,
+  `tests/test_engine.py`.
+
+### 21. Restraint gate: insufficient or conflicting never downcodes or denies
+`INSUFFICIENT` routes to a CDI `Task` carrying the missing evidence criteria;
+`CONFLICTING`/held states route to human review. No payer artifact is emitted.
+
+- **Why:** a documentation gap is not a denial, and an automatic downcode here
+  is the false-denial path the whole project exists to avoid.
+- **Enforced in:** `routing.py` (`cdi_restraint`, `human_review`).
+
+### 22. Reserve is a policy proposal; non-completion escalates to navigation
+The reserve record is labelled a provider-internal policy proposal with a legal
+and prompt-pay caveat. At day 14, a matching event releases it; no event
+escalates to SDOH/care-navigation outreach, with no clawback and no patient
+billing.
+
+- **Why:** withholding an adjudicated claim pending care completion is a
+  contract term, not a rules-engine branch, and it punishes the patients least
+  able to return. The non-completion branch is the interesting failure and is
+  replayed explicitly.
+- **Rejected:** conditional escrow; punitive patient billing.
+- **Enforced in:** `routing.py`, `replay.py`, `demo_engine.py`.
+
+### 23. FHIR artifacts are minimal, deterministic, and JSON-only
+Resource ids are content hashes of (case, code, kind), so replay and tests can
+reference the same artifact across runs.
+
+- **Why:** deterministic ids make the emitted bundle reproducible and diffable;
+  minimal valid-shaped R4 keeps the demo honest about being a subset profile,
+  not a certified FHIR implementation.
+
 ## Rejected designs (from the source conversations)
 
 | Rejected | Reason |
@@ -168,3 +229,5 @@ per-arm accuracy assumptions. Reports print SIMULATED and JSON carries
   intervals.
 - Only content-preserving perturbations exist (`order`, `sentence`); truncation
   and paraphrase stability are not measured.
+- FHIR artifacts are not validated against an R4 validator, and the follow-up
+  protocol table is illustrative, not clinical guidance.

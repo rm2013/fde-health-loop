@@ -181,6 +181,7 @@ distractor arm included (81 requests).
 | `single_note` risks false-active billing | Seen in #1 (0.33 false-active rate); not re-run |
 | Any arm is more accurate | **Not established** - ranking flips between runs |
 | Full context helps on temporal attribution | **Not reproduced** - one success at 3.7M (#3), 1/3 on repeats (#3b), one failure at 200K (#2); no evidence of advantage |
+| Full context improves as context grows | **Suggestive only** - #5 hard-negative sweep ends 0.67 vs 0.33 at 200K, but the curve is non-monotonic, n=9, one repeat |
 
 ## Live ablation #3 - 3.7M-token chart, single case - 2026-12-17
 
@@ -241,14 +242,134 @@ distribution, and the 1.00 in #3 must not be quoted. At this size the model
 abstains on two of three passes regardless of context strategy, and the two
 arms are indistinguishable on this patient.
 
+## Live ablation #4 - perturbation stability, short records - 2026-12-17
+
+First run of the perturbation mode: repeat 0 is the unperturbed prompt, repeats 1-2
+re-present the same content with seeded document-order and sentence-order shuffles
+(`--perturb order,sentence`). Agreement here measures robustness to presentation,
+not provider nondeterminism from resampling one prompt.
+
+**Provenance**
+
+| | |
+|---|---|
+| Run | `.venv/bin/python run_ablation.py --live --perturb order,sentence --repeats 3` |
+| Model | `subq-savant-1.4` (recorded in the result file) |
+| Result file | `results/ablation_live_perturb.json` (gitignored) |
+| Data | `goldset/cases.json`, 9 hand-written synthetic charts, one gold label each |
+| Arms | `full_record`, `retrieval_window`, `single_note`, `distractor` |
+| Repeats | 3 per case per arm (108 records): repeat 0 baseline, repeats 1-2 perturbed |
+
+**Summary**
+
+| arm | disp acc | bill PPV | false active | abstain | verify downgrade | tokens in | agree % | kappa |
+|---|---|---|---|---|---|---|---|---|
+| full_record | 0.48 | 1.00 | 0.00 | 0.30 | 0.00 | 557 | 0.37 | 0.14 |
+| retrieval_window | 0.59 | 1.00 | 0.00 | 0.19 | 0.00 | 556 | 0.33 | 0.11 |
+| single_note | 0.52 | 0.64 | **0.27** | 0.15 | 0.00 | 546 | 0.59 | 0.45 |
+| distractor | **0.74** | 1.00 | 0.00 | 0.22 | 0.00 | 732 | 0.56 | 0.44 |
+
+**Findings**
+
+1. **Presentation changes flip dispositions.** Mean pairwise agreement is 0.33-0.59
+   (kappa 0.11-0.45): the same chart, reordered, frequently yields a different
+   billing disposition. This is the stability question earlier runs could not
+   answer, because their repeats were byte-identical prompts.
+2. **Still no full-context advantage.** `full_record` has the lowest accuracy
+   (0.48) and the weakest agreement (0.37, kappa 0.14); `distractor` leads at 0.74
+   while using ~30% more input tokens. Retrieval led or tied in run #1 and trails
+   here, so the ordering changed again and nothing should be claimed from any run.
+3. **The single-note safety failure persists.** False-active rate 0.27 and
+   bill-as-active PPV 0.64; it billed the transient-resolved CKD case as active on
+   every repeat, while full record never billed it. That is the false-upcode /
+   chart-bloat path the project targets.
+4. **No unverifiable spans** (verifier downgrade rate 0.00 in every arm), as in run #1.
+
+**Caveats specific to this run**
+
+- Accuracy mixes one baseline repeat with two perturbed repeats, so it is not
+  comparable to run #1's numbers.
+- The perturbation surface differs by arm: `single_note` carries one document, so
+  `order` is a no-op there, and in `retrieval_window` a sentence shuffle can change
+  which chunks are retrieved. Cross-arm agreement is therefore not a clean
+  comparison; within-arm baseline-vs-perturbed is.
+- It does not update the "What survives across all runs" table above, because that
+  table is about resampling stability and this run measures presentation robustness.
+
+**Per-case dispositions across 3 repeats** (repeat order; `*` = perturbed)
+
+Codes: **B** = bill_as_active, **D** = do_not_bill_as_active,
+**H** = hold_for_review, **R** = route_to_cdi_query,
+**P** = prebill_removal_candidate.
+
+```
+case                                gold  full_record         retrieval_window    single_note         distractor
+ckd_transient_then_normalized       D     R,D*,H*             H,P*,P*             B,B*,B*             R,D*,D*
+ckd_active_stage3b                  B     B,H*,B*             B,B*,H*             B,B*,H*             B,H*,B*
+diabetes_with_hyperglycemia         B     H,H*,B*             H,B*,B*             B,B*,B*             B,B*,B*
+malnutrition_no_confirming_workup   R     R,R*,R*             R,R*,H*             R,R*,R*             R,R*,R*
+hfpef_supported                     B     B,R*,B*             B,B*,H*             H,B*,H*             B,H*,H*
+diabetes_documented_absent          P     P,H*,H*             P,H*,P*             P,P*,P*             H,P*,P*
+malnutrition_absent_from_record     P     R,H*,R*             P,R*,P*             P,H*,R*             P,P*,P*
+ckd_conflicting_notes               R     R,H*,H*             H,R*,R*             H,B*,H*             R,H*,R*
+pneumonia_single_note_sufficient    B     H,B*,B*             B,H*,B*             H,B*,H*             B,B*,H*
+```
+
+## Live ablation #5 - hard-negative context sweep - 2026-12-17
+
+Scaling run: the same nine cases padded with `hard_negative` notes (condition
+terms in education, family-history, prior-auth, problem-list, screening and
+billing contexts) at four sizes, one repeat per cell, two arms. This is the first
+run that varies context size and measures every point instead of asserting a
+single 200K number.
+
+**Provenance**
+
+| | |
+|---|---|
+| Run | `.venv/bin/python run_ablation.py --live --context-sizes 1000,10000,50000,200000 --long-context-mode hard_negative --arms full_record,retrieval_window --repeats 1 --out results/sweep_hardneg.json` |
+| Model | `subq-savant-1.4` (recorded in each result file) |
+| Result files | `results/sweep_hardneg_long{1k,10k,50k,200k}.json` (gitignored) |
+| Data | `goldset/cases.json`, 9 hand-written synthetic charts, one gold label each |
+| Cells | 9 cases x 2 arms x 4 sizes = 72 requests, one repeat each |
+
+**Summary**
+
+| target | full_record acc | full tokens | retrieval acc | retrieval tokens | token ratio |
+|---|---|---|---|---|---|
+| 1K | 0.56 | 1,731 | 0.33 | 679 | 2.5x |
+| 10K | 0.44 | 12,342 | 0.44 | 742 | 17x |
+| 50K | 0.56 | 59,486 | 0.44 | 1,040 | 57x |
+| 200K | 0.67 | 236,286 | 0.33 | 2,154 | 110x |
+
+**Findings**
+
+1. **First positive slope for full record, and it is not yet evidence.** The
+   curve rises 0.56 -> 0.44 -> 0.56 -> 0.67, but it is non-monotonic and the
+   200K point is 6/9 versus 3/9 for retrieval: three cases, one repeat, no
+   confidence interval. One case moves accuracy by 0.11.
+2. **Retrieval did not degrade with size in this sweep** (0.33 at 1K, 0.33 at
+   200K). Its 200K failures were mostly abstentions (0.67 abstention rate), so
+   the curve reflects full record's fluctuation, not a retrieval collapse under
+   load.
+3. **The cost side is unambiguous**: at 200K the full-record prompt is ~110x
+   the retrieval prompt (236K vs 2.2K tokens). Whatever the accuracy signal is,
+   it is bought at two orders of magnitude more input tokens.
+4. **No unverifiable spans at any size** (verifier downgrade rate 0.00 in all
+   eight arm-size cells).
+5. **What this does not show**: that padding helped *because of* context.
+   Retrieval scored 0.33 at 1K, before padding did anything meaningful. The
+   sweep needs repeats per cell and a larger gold set before the slope can be
+   read as a contextmax effect.
+
 ## Caveats that limit all of the above
 
 - 9 cases, one labeler, no dual adjudication, no reconciliation, no kappa for
   the gold itself.
 - No confidence intervals; repeats are pooled as if independent.
-- Repeats resample an identical prompt; stability is not properly measured
-  without perturbations (document order, truncation, paraphrase). A perturbation
-  mode now exists (`--perturb order,sentence`); the runs above predate it.
+- Runs #1-#3 resample an identical prompt; #4 uses presentation perturbations
+  (`--perturb order,sentence`). Stability is still not measured under truncation
+  or paraphrase.
 - The result file does not record the endpoint's model id in `--live` mode for
   the runs above; the runner now records it, so this applies only to older
   results.

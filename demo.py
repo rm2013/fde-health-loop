@@ -34,6 +34,8 @@ def run_case(case: Dict[str, Any]) -> Dict[str, Any]:
     )
     final_state, state_source, state_flags = merge_state(verified.final_state, rule)
 
+    doc_stamps = {d["doc_id"]: d["timestamp"] for d in case["docs"]}
+
     return {
         "case_id": case["case_id"],
         "code": case["candidate_code"],
@@ -46,6 +48,16 @@ def run_case(case: Dict[str, Any]) -> Dict[str, Any]:
         "hallucinated_span_rate": round(verified.hallucinated_span_rate, 2),
         "flags": verified.flags + state_flags,
         "rule_basis": (rule or {}).get("basis", ""),
+        "spans": [
+            {
+                "source_doc_id": result.span.source_doc_id,
+                "exact_quote": result.span.exact_quote,
+                "timestamp": doc_stamps.get(result.span.source_doc_id),
+                "clinical_role": result.span.clinical_role,
+                "match_kind": result.match_kind,
+            }
+            for result in verified.span_results
+        ],
     }
 
 

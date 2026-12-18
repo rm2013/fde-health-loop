@@ -1,9 +1,10 @@
 # FDE health-loop starter: adjudication IR, span verifier, deterministic resolvers
 
-Artifact 1 of the four-module spec, built to run offline. It takes recorded model
-output, verifies every quoted span against the source documents, recomputes
-longitudinal state from structured observations where a mechanical definition
-exists, and emits an illustrative action label.
+Artifacts 1 and 2 of the four-module spec, built to run offline. They take
+recorded model output, verify every quoted span against the source documents,
+recompute longitudinal state from structured observations where a mechanical
+definition exists, emit an illustrative action label, and route that label into
+FHIR artifacts with a day-14 loop replay.
 
 ## Project docs
 
@@ -22,7 +23,9 @@ exists, and emits an illustrative action label.
 cd fde-health-loop
 python3 demo.py
 python3 demo.py --json
+python3 demo_engine.py
 python3 -m unittest -v tests.test_core
+python3 -m unittest -v tests.test_engine
 ```
 
 Requires pydantic v2. No network, no credentials, no PHI. All fixtures are
@@ -68,6 +71,48 @@ hand-written synthetic charts.
   `TRANSIENT_RESOLVED`, so the action is `do_not_bill_as_active` even though the
   verdict remains `SUPPORTED`. This is the case a single-encounter view gets wrong.
 
+## Artifact 2: routing, FHIR emission, day-14 replay
+
+```
+python3 demo_engine.py
+python3 demo_engine.py --json
+python3 -m unittest -v tests.test_engine
+```
+
+`healthloop/routing.py` turns one adjudicated code into a fixed set of
+artifacts, with no model in the decision:
+
+- **billable and active** -> provider `ServiceRequest`, a *simulated* payer
+  `ClaimResponse` (`use=preauthorization` with a `preAuthRef`), a follow-up
+  `CarePlan`, and a care-coordinator `Task`, plus a provider-internal reserve
+  record.
+- **insufficient or conflicting** -> a CDI `Task` carrying the missing evidence
+  criteria. Never a downcode, never a denial.
+- **contradicted or no evidence** -> a pre-bill removal / quarantine `Task` with
+  the longitudinal timestamps of the cited documents.
+- **supported but resolved/historical** -> a documentation `Task`; not billed as
+  active.
+- **any other held state** -> a human review `Task`.
+
+`healthloop/replay.py` replays day 14 for the billable case. A matching FHIR
+`Observation` or `MedicationDispense` releases the reserve and closes the loop.
+No event escalates to care-navigation / SDOH outreach: the reserve is not
+clawed back and the patient is not billed.
+
+Two boundaries matter:
+
+- The `ClaimResponse` is a local simulation, tagged
+  `urn:healthloop:simulation|simulated_payer_response`. A provider cannot grant
+  prior authorization; real authorization is a payer artifact (CRD/DTR, then a
+  `preAuthRef` quoted on the claim).
+- The reserve is a policy proposal, not payment withholding. A real withhold is
+  a payer-provider contract term that needs legal and prompt-pay review, and it
+  harms the patients least able to complete follow-up - which is why the
+  non-completion branch escalates to navigation instead.
+
+Follow-up protocols in `routing.py` are illustrative placeholders, not clinical
+guidance, same as the resolver thresholds.
+
 ## Artifact 3: ablation runner
 
 ```
@@ -96,18 +141,40 @@ than only on verdict.
 
 The gold charts are tiny (the largest payload is under 1K tokens), so `full_record`
 barely exercises a 4M-token window. `--long-context TOKENS` pads every case with
-deterministic, irrelevant, dated documents until the prompt is roughly `TOKENS`
-long:
+deterministic, dated documents until the prompt is roughly `TOKENS` long, and
+`--long-context-mode` selects what the padding is:
+
+- `filler` (default) - neutral administrative noise. The weakest test: it asks
+  whether size alone hurts, not whether context helps.
+- `hard_negative` - notes that mention the case's condition terms in
+  non-assertive contexts (education, family history, prior-auth paperwork,
+  problem-list maintenance, screening questions, billing edits). Lexically
+  confusable with evidence, but never evidence for this patient.
+- `temporal_trap` - stale, explicitly unreassessed assertions ("copied forward
+  from 2023", "archived referral"), dated before the record. A careful model
+  treats them as history; a sloppy one treats them as current.
 
 ```
-python3 run_ablation.py --long-context 200000 --arms full_record,retrieval_window --repeats 1
+python3 run_ablation.py --long-context 200000 --long-context-mode hard_negative \
+    --arms full_record,retrieval_window --repeats 1
+```
+
+To see a scaling curve instead of one point, pass several sizes; the whole
+ablation runs once per size and a summary table is printed at the end:
+
+```
+python3 run_ablation.py --context-sizes 1000,10000,50000,200000 \
+    --arms full_record,retrieval_window --repeats 1
 ```
 
 The expansion (`ablation/longcontext.py`) preserves the original documents byte for
-byte, keeps filler timestamps inside the original date range (so `as_of` and
-resolver recency are unchanged), adds only observation codes no resolver reads, and
-avoids every condition term in the gold set. The gold label therefore stays valid:
-differences across arms come from context size, not a different case.
+byte, never dates padding after the last original document (so `as_of` and
+resolver recency are unchanged), and adds only observation codes no resolver
+reads. `filler` avoids every condition term in the gold set; the other modes use
+them on purpose, in non-assertive or stale frames. The gold label therefore
+stays valid: differences across arms come from context size and difficulty, not
+a different case. Padding is still synthetic - it is not a substitute for real
+multi-year records.
 
 ### What is scored
 
@@ -206,8 +273,12 @@ the code population you intend to run on.
 
 ## Limits
 
-Routing, FHIR artifact emission, and the day-14 replay (artifact 2) are not built.
+The routing engine is provider-side and simulated at the payer boundary: no
+real authorization, claim submission, or payment is performed. The FHIR
+resources are minimal valid-shaped R4, not a full implementation, and have not
+been validated against an R4 validator or a payer system. The day-14 replay is a
+local scenario, not a live claims feed.
 
 Resolver thresholds are illustrative placeholders, not clinical guidance. Replace
 them with your own criteria and validate them before any real use. `HttpModel` in
-`healthloop/llm.py` is the only network path and is unexercised.
+`healthloop/llm.py` is the only network path.
