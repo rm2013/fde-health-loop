@@ -8,6 +8,8 @@ FHIR artifacts with a day-14 loop replay.
 
 ## Project docs
 
+- `demo.md` - the demo runbook: what to run, in what order, and what to point
+  out (core demo, HITL workbench, scorecard, optional live ablation).
 - `docs/ORIGIN.md` - where the project's questions came from: the source
   conversations, the chain of thought, the audience, and what is not established.
 - `docs/RATIONALE.md` - every load-bearing design decision: why, what was
@@ -30,6 +32,9 @@ python3 -m unittest -v tests.test_engine
 
 Requires pydantic v2. No network, no credentials, no PHI. All fixtures are
 hand-written synthetic charts.
+
+For a guided walkthrough - core demo, HITL workbench, scorecard, optional live
+ablation - see [`demo.md`](demo.md).
 
 ## What is actually enforced
 
